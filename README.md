@@ -1,6 +1,6 @@
-# Chunk Animator 1.21.1
+# Chunk Animator 1.21.11
 
-Multi-loader project for Minecraft 1.21.1 with Fabric and NeoForge.
+Multi-loader project for Minecraft 1.21.11 with Fabric and NeoForge.
 
 ## Layout
 

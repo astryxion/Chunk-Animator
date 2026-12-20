@@ -21,7 +21,8 @@ import net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegion;
 import net.caffeinemc.mods.sodium.client.render.chunk.shader.ChunkShaderInterface;
 import net.caffeinemc.mods.sodium.client.render.chunk.terrain.TerrainRenderPass;
 import net.caffeinemc.mods.sodium.client.render.viewport.CameraTransform;
-import net.caffeinemc.mods.sodium.client.util.UInt32;
+import net.caffeinemc.mods.sodium.client.util.FogParameters;
+import com.mojang.blaze3d.textures.GpuSampler;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -169,7 +170,9 @@ public abstract class SodiumDefaultChunkRendererMixin {
             ChunkRenderListIterable renderLists,
             TerrainRenderPass renderPass,
             CameraTransform camera,
+            FogParameters parameters,
             boolean indexedRenderingEnabled,
+            GpuSampler terrainSampler,
             CallbackInfo ci
     ) {
         int hiddenCount = this.chunkanimator$hiddenCount;
@@ -214,7 +217,7 @@ public abstract class SodiumDefaultChunkRendererMixin {
             int cy = regionChunkY + LocalSectionIndex.unpackY(sectionIndex);
             int cz = regionChunkZ + LocalSectionIndex.unpackZ(sectionIndex);
 
-            float[] delta = IndigoSectionAnimation.getRegionOffsetDelta(cx, cy, cz, camera.x, camera.y, camera.z);
+            float[] delta = IndigoSectionAnimation.getRegionOffsetDelta(cx, cy, cz);
             if (delta == null) {
                 continue;
             }

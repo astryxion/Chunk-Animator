@@ -1,17 +1,11 @@
 package astryxion.chunkanimator.compat.indigo;
 
 import astryxion.chunkanimator.ChunkAnimator;
-import astryxion.chunkanimator.config.AnimationMode;
-import astryxion.chunkanimator.config.ChunkAnimatorConfig;
-import astryxion.chunkanimator.handler.AnimationContext;
 import astryxion.chunkanimator.handler.AnimationHandler;
-import astryxion.chunkanimator.handler.Float3Setter;
-import net.minecraft.client.Minecraft;
+import astryxion.chunkanimator.handler.PreRenderContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.Objects;
 
 /**
  * Applies chunk animation offsets for Sodium section rendering.
@@ -26,8 +20,7 @@ public final class IndigoSectionAnimation {
         if (handler == null) {
             return;
         }
-
-        handler.setOriginForSection(SectionPos.asLong(sectionX, sectionY, sectionZ), sectionOrigin(sectionX, sectionY, sectionZ));
+        handler.setOrigin(sectionOrigin(sectionX, sectionY, sectionZ));
     }
 
     public static void onSectionRemoved(int sectionX, int sectionY, int sectionZ) {
@@ -35,70 +28,24 @@ public final class IndigoSectionAnimation {
         if (handler == null) {
             return;
         }
-
-        handler.clearSection(SectionPos.asLong(sectionX, sectionY, sectionZ));
+        handler.clearOrigin(sectionOrigin(sectionX, sectionY, sectionZ));
     }
 
     /**
      * @return additional translation to apply to {@code u_RegionOffset}, or {@code null} if no animation is active
      */
-    public static @Nullable float[] getRegionOffsetDelta(int sectionX, int sectionY, int sectionZ, double cameraX, double cameraY, double cameraZ) {
+    public static @Nullable float[] getRegionOffsetDelta(int sectionX, int sectionY, int sectionZ) {
         final var handler = handler();
         if (handler == null) {
             return null;
         }
 
-        final long sectionKey = SectionPos.asLong(sectionX, sectionY, sectionZ);
-        final var animationData = handler.getAnimationData(sectionKey);
-        if (animationData == null) {
+        final AnimationHandler.Offset offset = handler.preRender(new PreRenderContext(sectionOrigin(sectionX, sectionY, sectionZ)));
+        if (offset.x() == 0.0f && offset.y() == 0.0f && offset.z() == 0.0f) {
             return null;
         }
 
-        final BlockPos origin = sectionOrigin(sectionX, sectionY, sectionZ);
-        final float baseX = (float) (origin.getX() - cameraX);
-        final float baseY = (float) (origin.getY() - cameraY);
-        final float baseZ = (float) (origin.getZ() - cameraZ);
-
-        final int animationDuration = ChunkAnimatorConfig.ANIMATION_DURATION.get();
-        long time = animationData.timeStamp;
-
-        if (time == -1L) {
-            time = System.currentTimeMillis();
-            animationData.timeStamp = time;
-            handler.prepareSectionAnimation(sectionKey, origin, animationData);
-        }
-
-        final long timeDif = System.currentTimeMillis() - time;
-
-        if (timeDif >= animationDuration) {
-            handler.clearSection(sectionKey);
-            return null;
-        }
-
-        final float[] animated = new float[]{baseX, baseY, baseZ};
-        final Float3Setter offsetSink = (ox, oy, oz) -> {
-            animated[0] = ox;
-            animated[1] = oy;
-            animated[2] = oz;
-        };
-
-        ChunkAnimatorConfig.MODE.get().contextConsumer().accept(new AnimationContext(
-                null,
-                offsetSink,
-                animated[0],
-                animated[1],
-                animated[2],
-                animationData,
-                origin,
-                timeDif,
-                AnimationContext.LevelContext.from(Objects.requireNonNull(Minecraft.getInstance().level))
-        ));
-
-        return new float[]{
-                animated[0] - baseX,
-                animated[1] - baseY,
-                animated[2] - baseZ
-        };
+        return new float[]{offset.x(), offset.y(), offset.z()};
     }
 
     public static boolean isAnimating(int sectionX, int sectionY, int sectionZ) {
@@ -106,17 +53,7 @@ public final class IndigoSectionAnimation {
         if (handler == null) {
             return false;
         }
-
-        final var animationData = handler.getAnimationData(SectionPos.asLong(sectionX, sectionY, sectionZ));
-        if (animationData == null) {
-            return false;
-        }
-
-        if (animationData.timeStamp == -1L) {
-            return true;
-        }
-
-        return System.currentTimeMillis() - animationData.timeStamp < ChunkAnimatorConfig.ANIMATION_DURATION.get();
+        return handler.isAnimating(sectionOrigin(sectionX, sectionY, sectionZ));
     }
 
     private static AnimationHandler handler() {

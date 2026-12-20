@@ -4,16 +4,13 @@ import astryxion.chunkanimator.config.AnimationMode;
 import astryxion.chunkanimator.config.ChunkAnimatorConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-
+import java.util.Map;
 import java.util.Objects;
-import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * This class handles setting up and rendering the animations.
@@ -23,15 +20,14 @@ import java.util.WeakHashMap;
 public final class AnimationHandler {
 
 	private final Minecraft mc = Minecraft.getInstance();
-	private final WeakHashMap<SectionRenderDispatcher.RenderSection, AnimationData> timeStamps = new WeakHashMap<>();
-	private final Long2ObjectMap<AnimationData> sectionTimeStamps = new Long2ObjectOpenHashMap<>();
+	private final Map<Long, AnimationData> timeStamps = new ConcurrentHashMap<>();
 
-	public void preRender(PreRenderContext context) {
-		final var animationData = timeStamps.get(context.renderSection());
+	public Offset preRender(PreRenderContext context) {
+		final long key = context.origin().asLong();
+		final var animationData = timeStamps.get(key);
 
 		if (animationData == null) {
-			context.uniform().set(context.x(), context.y(), context.z());
-			return;
+			return Offset.ZERO;
 		}
 
 		final var mode = ChunkAnimatorConfig.MODE.get();
@@ -49,68 +45,51 @@ public final class AnimationHandler {
 		final long timeDif = System.currentTimeMillis() - time;
 
 		if (timeDif < animationDuration) {
-			ChunkAnimatorConfig.MODE.get().contextConsumer().accept(new AnimationContext(
-					context.renderSection(),
-					context.uniform(),
-					context.x(),
-					context.y(),
-					context.z(),
+			return ChunkAnimatorConfig.MODE.get().contextConsumer().apply(new AnimationContext(
 					animationData,
-					context.renderSection().getOrigin(),
+					context.origin(),
 					timeDif,
 					AnimationContext.LevelContext.from(Objects.requireNonNull(this.mc.level))
 			));
 		} else {
-			context.uniform().set(context.x(), context.y(), context.z());
-			this.timeStamps.remove(context.renderSection());
+			// Keep entry so recompiles don't restart the animation.
+			return Offset.ZERO;
 		}
 	}
 
-	public AnimationData getAnimationData(long sectionPos) {
-		return this.sectionTimeStamps.get(sectionPos);
+	public boolean isAnimating(final BlockPos origin) {
+		final var animationData = this.timeStamps.get(origin.asLong());
+		if (animationData == null) {
+			return false;
+		}
+
+		if (animationData.timeStamp == -1L) {
+			return true;
+		}
+
+		return System.currentTimeMillis() - animationData.timeStamp < ChunkAnimatorConfig.ANIMATION_DURATION.get();
 	}
 
-	public void clearSection(long sectionPos) {
-		this.sectionTimeStamps.remove(sectionPos);
+	public void clearOrigin(final BlockPos origin) {
+		this.timeStamps.remove(origin.asLong());
 	}
 
-	public void setOriginForSection(long sectionPos, BlockPos pos) {
+	public void setOrigin(final BlockPos pos) {
 		if (this.mc.player == null) {
 			return;
 		}
 
 		final BlockPos zeroedPlayerPos = getZeroedPlayerPos(this.mc.player);
 		final BlockPos zeroedCenteredChunkPos = getZeroedCenteredChunkPos(pos);
+		final long key = pos.asLong();
 
 		if (!ChunkAnimatorConfig.DISABLE_AROUND_PLAYER.get() || zeroedPlayerPos.distSqr(zeroedCenteredChunkPos) > (64 * 64)) {
-			final var mode = ChunkAnimatorConfig.MODE.get();
-			this.sectionTimeStamps.put(sectionPos, new AnimationData(-1L, mode == AnimationMode.HORIZONTAL_SLIDE || mode == AnimationMode.HORIZONTAL_SLIDE_ALTERNATE ?
-					getChunkFacing(zeroedPlayerPos.subtract(zeroedCenteredChunkPos)) : null));
+			final Direction facing = ChunkAnimatorConfig.MODE.get() == AnimationMode.HORIZONTAL_SLIDE
+					? getChunkFacing(zeroedPlayerPos.subtract(zeroedCenteredChunkPos))
+					: null;
+			timeStamps.putIfAbsent(key, new AnimationData(-1L, facing));
 		} else {
-			this.sectionTimeStamps.remove(sectionPos);
-		}
-	}
-
-	public void prepareSectionAnimation(long sectionPos, BlockPos origin, AnimationData animationData) {
-		if (ChunkAnimatorConfig.MODE.get() == AnimationMode.HORIZONTAL_SLIDE_ALTERNATE) {
-			animationData.chunkFacing = getChunkFacing(getZeroedPlayerPos(Objects.requireNonNull(this.mc.player))
-					.subtract(getZeroedCenteredChunkPos(origin)));
-		}
-	}
-
-	public void setOrigin(final SectionRenderDispatcher.RenderSection renderSection, final BlockPos pos) {
-		if (this.mc.player == null) {
-			return;
-		}
-
-		final BlockPos zeroedPlayerPos = getZeroedPlayerPos(this.mc.player);
-		final BlockPos zeroedCenteredChunkPos = getZeroedCenteredChunkPos(pos);
-
-		if (!ChunkAnimatorConfig.DISABLE_AROUND_PLAYER.get() || zeroedPlayerPos.distSqr(zeroedCenteredChunkPos) > (64 * 64)) {
-			timeStamps.put(renderSection, new AnimationData(-1L, ChunkAnimatorConfig.MODE.get() == AnimationMode.HORIZONTAL_SLIDE ?
-					getChunkFacing(zeroedPlayerPos.subtract(zeroedCenteredChunkPos)) : null));
-		} else {
-			timeStamps.remove(renderSection);
+			timeStamps.remove(key);
 		}
 	}
 
@@ -153,7 +132,10 @@ public final class AnimationHandler {
 	public void clear() {
 		// These should be cleared by GC, but just in case.
 		this.timeStamps.clear();
-		this.sectionTimeStamps.clear();
+	}
+
+	public record Offset(float x, float y, float z) {
+		public static final Offset ZERO = new Offset(0, 0, 0);
 	}
 
 	public static class AnimationData {

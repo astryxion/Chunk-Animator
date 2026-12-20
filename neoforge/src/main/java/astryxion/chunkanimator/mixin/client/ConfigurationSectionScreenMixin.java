@@ -2,6 +2,7 @@ package astryxion.chunkanimator.mixin.client;
 
 import astryxion.chunkanimator.ChunkAnimator;
 import astryxion.chunkanimator.client.gui.ChunkAnimatorConfigUi;
+import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.OptionsList;
@@ -12,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.lang.reflect.Method;
 import java.util.List;
 
 @Mixin(value = ConfigurationScreen.ConfigurationSectionScreen.class, remap = false)
@@ -33,17 +35,35 @@ public class ConfigurationSectionScreenMixin {
 
         final List<?> rows = optionsList.children();
         for (int i = rows.size() - 1; i >= 0; i--) {
-            if (rowHasAnimationsToggle(rows.get(i))) {
-                rows.remove(i);
+            Object row = rows.get(i);
+            if (rowHasAnimationsToggle(row)) {
+                invokeListMethod(optionsList, "removeEntry", row);
                 break;
             }
         }
 
         optionsList.addSmall(ChunkAnimatorConfigUi.createAnimationsToggle(), null);
-        @SuppressWarnings("unchecked")
-        final List<Object> mutableRows = (List<Object>) rows;
-        final Object centeredRow = mutableRows.remove(mutableRows.size() - 1);
-        mutableRows.add(0, centeredRow);
+        final List<?> updatedRows = optionsList.children();
+        if (updatedRows.isEmpty()) {
+            return;
+        }
+
+        final Object centeredRow = updatedRows.get(updatedRows.size() - 1);
+        invokeListMethod(optionsList, "removeEntry", centeredRow);
+        invokeListMethod(optionsList, "addEntryToTop", centeredRow);
+    }
+
+    private static void invokeListMethod(OptionsList optionsList, String methodName, Object entry) {
+        try {
+            for (Method method : AbstractSelectionList.class.getDeclaredMethods()) {
+                if (method.getName().equals(methodName) && method.getParameterCount() == 1) {
+                    method.setAccessible(true);
+                    method.invoke(optionsList, entry);
+                    return;
+                }
+            }
+        } catch (ReflectiveOperationException ignored) {
+        }
     }
 
     private static boolean rowHasAnimationsToggle(Object row) {

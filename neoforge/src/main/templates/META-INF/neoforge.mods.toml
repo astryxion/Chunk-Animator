@@ -11,8 +11,8 @@ displayName="${mod_name}"
 modId="${mod_id}"
 version="${mod_version}"
 
-authors="Astryxion"
-credits="Astryxion, Lumien"
+authors="${mod_authors}"
+credits="${mod_credits}"
 
 description='''
 A small client side mod that animates the appeareance of chunks so that they don't just instantly appear.
@@ -23,9 +23,6 @@ config="${mod_id}.mixins.json"
 
 [[mixins]]
 config="${mod_id}.compat.sodium.mixins.json"
-
-[[mixins]]
-config="${mod_id}.compat.embeddium.mixins.json"
 
 displayURL="https://www.curseforge.com/minecraft/mc-mods/chunk-animator"
 updateJSONURL="https://github.com/Harleyoc1/ChunkAnimator/blob/1.21/version_info.json?raw=true"
@@ -46,14 +43,7 @@ updateJSONURL="https://github.com/Harleyoc1/ChunkAnimator/blob/1.21/version_info
 
 [[dependencies.${mod_id}]]
     modId="sodium"
-    type="optional"
-    versionRange="[0.6.0,)"
-    ordering="NONE"
-    side="CLIENT"
-
-[[dependencies.${mod_id}]]
-    modId="embeddium"
-    type="optional"
-    versionRange="[0.5.0,)"
+    mandatory=false
+    versionRange="[0.8.0,)"
     ordering="NONE"
     side="CLIENT"
