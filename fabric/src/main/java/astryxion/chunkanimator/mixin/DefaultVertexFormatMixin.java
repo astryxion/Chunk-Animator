@@ -1,8 +1,8 @@
 package astryxion.chunkanimator.mixin;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -24,6 +24,7 @@ public abstract class DefaultVertexFormatMixin {
 		CHUNK_DATA_INSTANCED = VertexFormat.builder(1)
 				.addAttribute("ChunkPosition", GpuFormat.RGB32_FLOAT)
 				.addAttribute("ChunkVisibility", GpuFormat.R32_FLOAT)
+				.addAttribute("BufferStartOffsets", GpuFormat.RG32_SINT)
 				.build();
 	}
 }

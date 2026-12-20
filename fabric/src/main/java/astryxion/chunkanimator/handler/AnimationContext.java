@@ -22,9 +22,12 @@ public record AnimationContext(
 	) {
 
 		public static LevelContext from(ClientLevel level) {
-			return new LevelContext(level.getLevelData().getHorizonHeight(level), level.dimensionType().minY(),
+			// 26.4 removed ClientLevelData.getHorizonHeight; flat worlds used minY, others used 63.
+			final double horizonHeight = level.getLevelData().voidDarknessOnsetRange() <= 1.0F
+					? level.getMinY()
+					: 63.0D;
+			return new LevelContext(horizonHeight, level.dimensionType().minY(),
 					level.dimensionType().minY() + level.dimensionType().height());
 		}
 	}
 }
-

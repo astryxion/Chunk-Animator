@@ -5,7 +5,6 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.IndexType;
-import com.mojang.renderpearl.api.textures.GpuSampler;
 import net.caffeinemc.mods.sodium.client.SodiumClientMod;
 import net.caffeinemc.mods.sodium.client.gpu.device.batch.MultiDrawBatch;
 import net.caffeinemc.mods.sodium.client.gpu.device.context.DrawContext;
@@ -205,10 +204,10 @@ public abstract class SodiumDefaultChunkRendererMixin {
             FogParameters parameters,
             boolean indexedRenderingEnabled,
             RenderPass pass,
-            GpuSampler terrainSampler,
             GpuBufferSlice uniformData,
             GpuBuffer sectionTimeInfo,
-            OitStage stage
+            OitStage stage,
+            boolean hasWaterMask
     ) {
         if (!batch.isEmpty()) {
             batch.draw(context);

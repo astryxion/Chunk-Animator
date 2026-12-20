@@ -29,6 +29,12 @@ public abstract class ChunkSectionInfoMixin {
 	@Shadow
 	public abstract float visibility();
 
+	@Shadow
+	public abstract int bufferStartOffset();
+
+	@Shadow
+	public abstract int bakedBufferOffset();
+
 	@Inject(method = "write", at = @At("HEAD"), cancellable = true)
 	private void chunkanimator$writeAnimatedPosition(ByteBuffer buffer, CallbackInfo ci) {
 		float offsetX = 0.0f;
@@ -45,7 +51,8 @@ public abstract class ChunkSectionInfoMixin {
 
 		Std140Builder.intoBuffer(buffer)
 				.putVec3(this.x() + offsetX, this.y() + offsetY, this.z() + offsetZ)
-				.putFloat(this.visibility());
+				.putFloat(this.visibility())
+				.putIVec2(this.bufferStartOffset(), this.bakedBufferOffset());
 		ci.cancel();
 	}
 }
