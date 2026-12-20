@@ -57,9 +57,9 @@ public final class AnimationHandler {
                     timeDif,
                     AnimationContext.LevelContext.from(Objects.requireNonNull(mc.level))
             ));
+        } else {
+            return Offset.ZERO;
         }
-
-        return Offset.ZERO;
     }
 
     public boolean isAnimating(final BlockPos origin) {

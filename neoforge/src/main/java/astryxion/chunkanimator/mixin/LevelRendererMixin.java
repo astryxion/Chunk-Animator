@@ -10,10 +10,11 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
+
+import java.util.function.Consumer;
 
 /**
  * @author Harley O'Connor
@@ -21,12 +22,25 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 @Mixin(LevelRenderer.class)
 public final class LevelRendererMixin {
 
-    @Inject(method = "addRecentlyCompiledSection", at = @At("TAIL"))
-    private void chunkAnimator$onSectionCompiled(SectionRenderDispatcher.RenderSection renderSection, CallbackInfo ci) {
-        if (ChunkAnimator.instance == null || ChunkAnimator.instance.animationHandler == null) {
-            return;
-        }
-        ChunkAnimator.instance.animationHandler.setOrigin(renderSection.getRenderOrigin());
+    // 26.2: addRecentlyCompiledSection removed; callback is now SectionRenderDispatcher onSectionMeshUpdate
+    @ModifyArg(
+            method = "invalidateCompiledGeometry",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;<init>(Lnet/minecraft/TracingExecutor;Lnet/minecraft/client/renderer/RenderBuffers;Lnet/minecraft/client/renderer/chunk/SectionCompiler;Ljava/util/function/Consumer;)V"
+            ),
+            index = 3
+    )
+    private Consumer<SectionRenderDispatcher.RenderSection> chunkAnimator$onSectionCompiled(
+            Consumer<SectionRenderDispatcher.RenderSection> onSectionMeshUpdate
+    ) {
+        return renderSection -> {
+            onSectionMeshUpdate.accept(renderSection);
+            if (ChunkAnimator.instance == null || ChunkAnimator.instance.animationHandler == null) {
+                return;
+            }
+            ChunkAnimator.instance.animationHandler.setOrigin(renderSection.getRenderOrigin());
+        };
     }
 
     @ModifyArgs(

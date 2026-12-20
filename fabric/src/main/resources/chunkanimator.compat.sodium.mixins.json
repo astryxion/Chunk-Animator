@@ -7,9 +7,10 @@
   "mixins": [
     "SodiumRenderSectionMixin",
     "SodiumChunkRenderListAccessor",
-    "SodiumShaderChunkRendererMixin",
-    "SodiumDefaultChunkRendererMixin",
-    "SodiumDefaultShaderInterfaceMixin"
+    "SodiumDrawContextMixin",
+    "SodiumGLDrawContextMixin",
+    "SodiumVKDrawContextMixin",
+    "SodiumDefaultChunkRendererMixin"
   ],
   "minVersion": "0.8.5"
 }

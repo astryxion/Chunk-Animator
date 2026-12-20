@@ -15,7 +15,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Chunk Animator for NeoForge 26.1.
+ * Chunk Animator for NeoForge 26.2.
  *
  * @author Astryxion
  */
@@ -36,7 +36,7 @@ public final class ChunkAnimator {
 		modContainer.registerConfig(ModConfig.Type.CLIENT, ChunkAnimatorConfig.SPEC);
 		modContainer.registerExtensionPoint(IConfigScreenFactory.class, ChunkAnimatorConfigScreens::create);
 		modBus.addListener(this::onConfigReloading);
-		modBus.addListener(this::setupClient);
+        modBus.addListener(this::setupClient);
 	}
 
 	private void onConfigReloading(final ModConfigEvent.Reloading event) {
@@ -58,4 +58,3 @@ public final class ChunkAnimator {
 	}
 
 }
-

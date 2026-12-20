@@ -1,6 +1,6 @@
-# Chunk Animator 26.1
+# Chunk Animator 26.2
 
-Multi-loader project for Minecraft 26.1 with Fabric and NeoForge.
+Multi-loader project for Minecraft 26.2 with Fabric and NeoForge.
 
 ## Layout
 

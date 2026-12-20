@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Skips the vanilla {@code LevelRenderer} animation mixin when Sodium is present,
+ * Skips the vanilla animation mixins when Sodium is present,
  * and only applies Sodium mixins when that renderer is actually loaded.
  */
 public final class ChunkAnimatorMixinPlugin implements IMixinConfigPlugin {
@@ -34,7 +34,7 @@ public final class ChunkAnimatorMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         final boolean sodium = isSodiumLoaded();
 
-        if (mixinClassName.endsWith(".LevelRendererMixin")) {
+        if (mixinClassName.endsWith(".LevelRendererMixin") || mixinClassName.endsWith(".RenderSectionMixin")) {
             return !sodium;
         }
 

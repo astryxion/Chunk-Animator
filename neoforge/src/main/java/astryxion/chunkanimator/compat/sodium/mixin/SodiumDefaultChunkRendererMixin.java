@@ -2,16 +2,13 @@ package astryxion.chunkanimator.compat.sodium.mixin;
 
 import astryxion.chunkanimator.compat.indigo.IndigoSectionAnimation;
 import astryxion.chunkanimator.compat.sodium.ChunkAnimatorRegionOffset;
-import astryxion.chunkanimator.compat.sodium.ChunkAnimatorShaderAccess;
+import com.mojang.blaze3d.IndexType;
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.textures.GpuSampler;
 import net.caffeinemc.mods.sodium.client.SodiumClientMod;
-import net.caffeinemc.mods.sodium.client.gl.buffer.GlTexelBuffer;
-import net.caffeinemc.mods.sodium.client.gl.device.CommandList;
-import net.caffeinemc.mods.sodium.client.gl.device.DrawCommandList;
-import net.caffeinemc.mods.sodium.client.gl.device.MultiDrawBatch;
-import net.caffeinemc.mods.sodium.client.gl.tessellation.GlIndexType;
-import net.caffeinemc.mods.sodium.client.gl.tessellation.GlTessellation;
+import net.caffeinemc.mods.sodium.client.gpu.device.batch.MultiDrawBatch;
+import net.caffeinemc.mods.sodium.client.gpu.device.context.DrawContext;
 import net.caffeinemc.mods.sodium.client.model.quad.properties.ModelQuadFacing;
 import net.caffeinemc.mods.sodium.client.render.chunk.ChunkRenderMatrices;
 import net.caffeinemc.mods.sodium.client.render.chunk.DefaultChunkRenderer;
@@ -22,11 +19,9 @@ import net.caffeinemc.mods.sodium.client.render.chunk.data.SectionRenderDataUnsa
 import net.caffeinemc.mods.sodium.client.render.chunk.lists.ChunkRenderList;
 import net.caffeinemc.mods.sodium.client.render.chunk.lists.ChunkRenderListIterable;
 import net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegion;
-import net.caffeinemc.mods.sodium.client.render.chunk.shader.ChunkShaderInterface;
 import net.caffeinemc.mods.sodium.client.render.chunk.terrain.TerrainRenderPass;
 import net.caffeinemc.mods.sodium.client.render.viewport.CameraTransform;
 import net.caffeinemc.mods.sodium.client.util.FogParameters;
-import net.caffeinemc.mods.sodium.client.util.UInt32;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -46,6 +41,10 @@ public abstract class SodiumDefaultChunkRendererMixin {
     @Final
     private SharedQuadIndexBuffer sharedIndexBuffer;
 
+    @Shadow
+    @Final
+    private DrawContext drawContext;
+
     @Unique
     private ChunkRenderList chunkanimator$currentRenderList;
 
@@ -53,13 +52,7 @@ public abstract class SodiumDefaultChunkRendererMixin {
     private MultiDrawBatch chunkanimator$animatingBatch;
 
     @Unique
-    private final int[] chunkanimator$hidden = new int[RenderRegion.REGION_SIZE];
-
-    @Unique
     private final byte[] chunkanimator$savedGeometry = new byte[RenderRegion.REGION_SIZE];
-
-    @Unique
-    private int chunkanimator$hiddenCount;
 
     @Unique
     private int chunkanimator$savedCount = -1;
@@ -67,15 +60,8 @@ public abstract class SodiumDefaultChunkRendererMixin {
     @Unique
     private boolean chunkanimator$compactThisList;
 
-    @Shadow
-    private GlTessellation prepareTessellation(CommandList commandList, RenderRegion.DeviceResources resources) {
-        throw new AssertionError();
-    }
-
-    @Shadow
-    private GlTessellation prepareIndexedTessellation(CommandList commandList, RenderRegion.DeviceResources resources) {
-        throw new AssertionError();
-    }
+    @Unique
+    private boolean chunkanimator$drawingAnimating;
 
     @Invoker("addLocalIndexedDrawCommands")
     private static void chunkanimator$addLocalIndexedDrawCommands(MultiDrawBatch batch, long pMeshData, int mask) {
@@ -95,7 +81,6 @@ public abstract class SodiumDefaultChunkRendererMixin {
             )
     )
     private Object chunkanimator$captureRenderList(Iterator<?> iterator) {
-        this.chunkanimator$hiddenCount = 0;
         this.chunkanimator$compactThisList = false;
         Object next = iterator.next();
         if (next instanceof ChunkRenderList list) {
@@ -108,17 +93,16 @@ public abstract class SodiumDefaultChunkRendererMixin {
             method = "render",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/region/RenderRegion;getCachedBatch(Lnet/caffeinemc/mods/sodium/client/render/chunk/terrain/TerrainRenderPass;)Lnet/caffeinemc/mods/sodium/client/gl/device/MultiDrawBatch;"
+                    target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/region/RenderRegion;getCachedBatch(Lnet/caffeinemc/mods/sodium/client/render/chunk/terrain/TerrainRenderPass;)Lnet/caffeinemc/mods/sodium/client/gpu/device/batch/MultiDrawBatch;"
             )
     )
     private MultiDrawBatch chunkanimator$invalidateCacheIfAnimating(RenderRegion region, TerrainRenderPass pass) {
         MultiDrawBatch batch = region.getCachedBatch(pass);
-        // fillCommandBuffer appends from batch.size and never resets it. Setting
-        // isFilled=false without clear() overflows Sodium's native command buffers.
         boolean animating = this.chunkanimator$currentRenderList != null
                 && chunkanimator$hasAnimating(this.chunkanimator$currentRenderList, region);
         this.chunkanimator$compactThisList = animating;
-        if (animating) {
+        // The second render loop reuses filled batches. Only rebuild during the fill pass.
+        if (animating && !batch.isFilled) {
             batch.clear();
         }
         return batch;
@@ -128,7 +112,7 @@ public abstract class SodiumDefaultChunkRendererMixin {
             method = "render",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/DefaultChunkRenderer;fillCommandBuffer(Lnet/caffeinemc/mods/sodium/client/gl/device/MultiDrawBatch;Lnet/caffeinemc/mods/sodium/client/render/chunk/region/RenderRegion;Lnet/caffeinemc/mods/sodium/client/render/chunk/data/SectionRenderDataStorage;Lnet/caffeinemc/mods/sodium/client/render/chunk/lists/ChunkRenderList;Lnet/caffeinemc/mods/sodium/client/render/viewport/CameraTransform;Lnet/caffeinemc/mods/sodium/client/render/chunk/terrain/TerrainRenderPass;ZZ)V"
+                    target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/DefaultChunkRenderer;fillCommandBuffer(Lnet/caffeinemc/mods/sodium/client/gpu/device/batch/MultiDrawBatch;Lnet/caffeinemc/mods/sodium/client/render/chunk/region/RenderRegion;Lnet/caffeinemc/mods/sodium/client/render/chunk/data/SectionRenderDataStorage;Lnet/caffeinemc/mods/sodium/client/render/chunk/lists/ChunkRenderList;Lnet/caffeinemc/mods/sodium/client/render/viewport/CameraTransform;Lnet/caffeinemc/mods/sodium/client/render/chunk/terrain/TerrainRenderPass;ZZ)V"
             )
     )
     private void chunkanimator$compactBeforeFill(CallbackInfo ci) {
@@ -143,48 +127,87 @@ public abstract class SodiumDefaultChunkRendererMixin {
             method = "render",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/DefaultChunkRenderer;fillCommandBuffer(Lnet/caffeinemc/mods/sodium/client/gl/device/MultiDrawBatch;Lnet/caffeinemc/mods/sodium/client/render/chunk/region/RenderRegion;Lnet/caffeinemc/mods/sodium/client/render/chunk/data/SectionRenderDataStorage;Lnet/caffeinemc/mods/sodium/client/render/chunk/lists/ChunkRenderList;Lnet/caffeinemc/mods/sodium/client/render/viewport/CameraTransform;Lnet/caffeinemc/mods/sodium/client/render/chunk/terrain/TerrainRenderPass;ZZ)V",
+                    target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/DefaultChunkRenderer;fillCommandBuffer(Lnet/caffeinemc/mods/sodium/client/gpu/device/batch/MultiDrawBatch;Lnet/caffeinemc/mods/sodium/client/render/chunk/region/RenderRegion;Lnet/caffeinemc/mods/sodium/client/render/chunk/data/SectionRenderDataStorage;Lnet/caffeinemc/mods/sodium/client/render/chunk/lists/ChunkRenderList;Lnet/caffeinemc/mods/sodium/client/render/viewport/CameraTransform;Lnet/caffeinemc/mods/sodium/client/render/chunk/terrain/TerrainRenderPass;ZZ)V",
                     shift = At.Shift.AFTER
             )
     )
-    private void chunkanimator$restoreAfterFill(CallbackInfo ci) {
-        chunkanimator$restoreGeometryList();
-    }
-
-    @Redirect(
-            method = "render",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/caffeinemc/mods/sodium/client/gl/device/MultiDrawBatch;isEmpty()Z"
-            )
-    )
-    private boolean chunkanimator$keepRegionIfAnimating(MultiDrawBatch batch) {
-        return batch.isEmpty() && this.chunkanimator$hiddenCount == 0;
-    }
-
-    @Inject(
-            method = "render",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/DefaultChunkRenderer;executeDrawBatch(Lnet/caffeinemc/mods/sodium/client/gl/device/CommandList;Lnet/caffeinemc/mods/sodium/client/gl/tessellation/GlTessellation;Lnet/caffeinemc/mods/sodium/client/gl/device/MultiDrawBatch;)V",
-                    shift = At.Shift.AFTER
-            )
-    )
-    private void chunkanimator$drawAnimatingSections(
+    private void chunkanimator$restoreAfterFill(
             ChunkRenderMatrices matrices,
-            CommandList commandList,
             ChunkRenderListIterable renderLists,
             TerrainRenderPass renderPass,
             CameraTransform camera,
             FogParameters parameters,
             boolean indexedRenderingEnabled,
             GpuSampler terrainSampler,
-            GpuBufferSlice uniformBuffer,
-            GlTexelBuffer sectionTimeInfoTexture,
+            GpuBufferSlice uniformData,
+            GpuBuffer sectionTimeInfo,
             CallbackInfo ci
     ) {
-        int hiddenCount = this.chunkanimator$hiddenCount;
-        if (hiddenCount == 0) {
+        chunkanimator$restoreGeometryList();
+        this.chunkanimator$ensureAnimatingIndexCapacity(renderPass, indexedRenderingEnabled);
+    }
+
+    @Redirect(
+            method = "render",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/caffeinemc/mods/sodium/client/gpu/device/batch/MultiDrawBatch;isEmpty()Z"
+            )
+    )
+    private boolean chunkanimator$keepRegionIfAnimating(MultiDrawBatch batch) {
+        ChunkRenderList list = this.chunkanimator$currentRenderList;
+        boolean animating = list != null && chunkanimator$hasAnimating(list, list.getRegion());
+        return batch.isEmpty() && !animating;
+    }
+
+    @Redirect(
+            method = "render",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/caffeinemc/mods/sodium/client/gpu/device/batch/MultiDrawBatch;draw(Lnet/caffeinemc/mods/sodium/client/gpu/device/context/DrawContext;)V"
+            )
+    )
+    private void chunkanimator$drawStaticBatch(
+            MultiDrawBatch batch,
+            DrawContext context,
+            ChunkRenderMatrices matrices,
+            ChunkRenderListIterable renderLists,
+            TerrainRenderPass renderPass,
+            CameraTransform camera,
+            FogParameters parameters,
+            boolean indexedRenderingEnabled,
+            GpuSampler terrainSampler,
+            GpuBufferSlice uniformData,
+            GpuBuffer sectionTimeInfo
+    ) {
+        if (!batch.isEmpty()) {
+            batch.draw(context);
+        }
+        this.chunkanimator$drawAnimatingSections(
+                matrices,
+                renderLists,
+                renderPass,
+                camera,
+                parameters,
+                indexedRenderingEnabled,
+                terrainSampler,
+                uniformData,
+                sectionTimeInfo
+        );
+    }
+
+    private void chunkanimator$drawAnimatingSections(
+            ChunkRenderMatrices matrices,
+            ChunkRenderListIterable renderLists,
+            TerrainRenderPass renderPass,
+            CameraTransform camera,
+            FogParameters parameters,
+            boolean indexedRenderingEnabled,
+            GpuSampler terrainSampler,
+            GpuBufferSlice uniformData,
+            GpuBuffer sectionTimeInfo
+    ) {
+        if (this.chunkanimator$drawingAnimating) {
             return;
         }
 
@@ -194,11 +217,12 @@ public abstract class SodiumDefaultChunkRendererMixin {
         }
 
         RenderRegion region = renderList.getRegion();
+        if (!chunkanimator$hasAnimating(renderList, region)) {
+            return;
+        }
+
         SectionRenderDataStorage storage = region.getStorage(renderPass);
-        RenderRegion.DeviceResources resources = region.getResources();
-        ChunkShaderInterface shader = ((ChunkAnimatorShaderAccess) this).chunkanimator$activeShader();
-        if (storage == null || resources == null || shader == null) {
-            this.chunkanimator$hiddenCount = 0;
+        if (storage == null) {
             return;
         }
 
@@ -209,21 +233,27 @@ public abstract class SodiumDefaultChunkRendererMixin {
         int regionChunkY = region.getChunkY();
         int regionChunkZ = region.getChunkZ();
 
-        float baseX = (region.getOriginX() - camera.intX) - camera.fracX;
-        float baseY = (region.getOriginY() - camera.intY) - camera.fracY;
-        float baseZ = (region.getOriginZ() - camera.intZ) - camera.fracZ;
+        float baseX = region.getOriginX() - camera.intX;
+        float baseY = region.getOriginY() - camera.intY;
+        float baseZ = region.getOriginZ() - camera.intZ;
 
         MultiDrawBatch animatingBatch = this.chunkanimator$getAnimatingBatch();
-        GlTessellation tessellation = useIndexedTessellation
-                ? this.prepareIndexedTessellation(commandList, resources)
-                : this.prepareTessellation(commandList, resources);
+        ChunkAnimatorRegionOffset regionOffset = (ChunkAnimatorRegionOffset) this.drawContext;
         boolean drewAny = false;
 
-        for (int i = 0; i < hiddenCount; i++) {
-            int sectionIndex = this.chunkanimator$hidden[i];
+        SodiumChunkRenderListAccessor access = (SodiumChunkRenderListAccessor) renderList;
+        int count = access.chunkanimator$getSectionsWithGeometryCount();
+        byte[] sections = access.chunkanimator$getSectionsWithGeometry();
+
+        for (int i = 0; i < count; i++) {
+            int sectionIndex = sections[i] & 0xFF;
             int cx = regionChunkX + LocalSectionIndex.unpackX(sectionIndex);
             int cy = regionChunkY + LocalSectionIndex.unpackY(sectionIndex);
             int cz = regionChunkZ + LocalSectionIndex.unpackZ(sectionIndex);
+
+            if (!IndigoSectionAnimation.isAnimating(cx, cy, cz)) {
+                continue;
+            }
 
             float[] delta = IndigoSectionAnimation.getRegionOffsetDelta(cx, cy, cz);
             if (delta == null) {
@@ -253,27 +283,93 @@ public abstract class SodiumDefaultChunkRendererMixin {
             }
 
             if (!useIndexedTessellation) {
-                this.sharedIndexBuffer.ensureCapacity(commandList, UInt32.downcast(animatingBatch.maxElementCount));
+                GpuBuffer previousIndexBuffer = this.sharedIndexBuffer.getBufferObject();
+                this.sharedIndexBuffer.ensureCapacity(animatingBatch.getMaxElementCount());
+                GpuBuffer currentIndexBuffer = this.sharedIndexBuffer.getBufferObject();
+                if (currentIndexBuffer != null && currentIndexBuffer != previousIndexBuffer) {
+                    this.drawContext.getPass().setIndexBuffer(currentIndexBuffer, IndexType.INT);
+                }
             }
 
-            if (shader instanceof ChunkAnimatorRegionOffset regionOffset) {
-                regionOffset.chunkanimator$setRegionOffset(baseX + delta[0], baseY + delta[1], baseZ + delta[2]);
+            regionOffset.chunkanimator$setRegionOffset(baseX + delta[0], baseY + delta[1], baseZ + delta[2]);
+            this.drawContext.updateData(region, camera);
+            this.chunkanimator$drawingAnimating = true;
+            try {
+                animatingBatch.draw(this.drawContext);
+            } finally {
+                this.chunkanimator$drawingAnimating = false;
             }
-
-            try (DrawCommandList drawCmd = commandList.beginTessellating(tessellation)) {
-                drawCmd.multiDrawElementsBaseVertex(animatingBatch, GlIndexType.UNSIGNED_INT);
-            }
-
             drewAny = true;
         }
 
         if (drewAny) {
-            shader.setRegionData(camera, region);
+            regionOffset.chunkanimator$clearRegionOffset();
+            this.drawContext.updateData(region, camera);
         }
 
-        // Drop the static-only cache so the next frame refills with completed sections.
         region.getCachedBatch(renderPass).clear();
-        this.chunkanimator$hiddenCount = 0;
+    }
+
+    @Unique
+    private void chunkanimator$ensureAnimatingIndexCapacity(TerrainRenderPass renderPass, boolean indexedRenderingEnabled) {
+        boolean useIndexedTessellation = renderPass.isTranslucent() && indexedRenderingEnabled;
+        if (useIndexedTessellation) {
+            return;
+        }
+
+        ChunkRenderList list = this.chunkanimator$currentRenderList;
+        if (list == null) {
+            return;
+        }
+
+        RenderRegion region = list.getRegion();
+        if (!chunkanimator$hasAnimating(list, region)) {
+            return;
+        }
+
+        SectionRenderDataStorage storage = region.getStorage(renderPass);
+        if (storage == null) {
+            return;
+        }
+
+        // SharedQuadIndexBuffer.ensureCapacity(1) does not allocate; Sodium only
+        // binds the buffer after a real non-empty batch grows it.
+        int maxElements = Math.max(6, chunkanimator$maxAnimatingElementCount(list, region, storage));
+        this.sharedIndexBuffer.ensureCapacity(maxElements);
+    }
+
+    @Unique
+    private static int chunkanimator$maxAnimatingElementCount(
+            ChunkRenderList list,
+            RenderRegion region,
+            SectionRenderDataStorage storage
+    ) {
+        SodiumChunkRenderListAccessor access = (SodiumChunkRenderListAccessor) list;
+        int count = access.chunkanimator$getSectionsWithGeometryCount();
+        byte[] sections = access.chunkanimator$getSectionsWithGeometry();
+        int originX = region.getChunkX();
+        int originY = region.getChunkY();
+        int originZ = region.getChunkZ();
+        int maxElements = 0;
+
+        for (int i = 0; i < count; i++) {
+            int idx = sections[i] & 0xFF;
+            if (!IndigoSectionAnimation.isAnimating(
+                    originX + LocalSectionIndex.unpackX(idx),
+                    originY + LocalSectionIndex.unpackY(idx),
+                    originZ + LocalSectionIndex.unpackZ(idx))) {
+                continue;
+            }
+
+            long meshData = storage.getDataPointer(idx);
+            long vertexCount = 0;
+            for (int facing = 0; facing < ModelQuadFacing.COUNT; facing++) {
+                vertexCount += SectionRenderDataUnsafe.getVertexCount(meshData, facing);
+            }
+            maxElements = Math.max(maxElements, (int) ((vertexCount >> 2) * 6));
+        }
+
+        return maxElements;
     }
 
     @Unique
@@ -298,7 +394,6 @@ public abstract class SodiumDefaultChunkRendererMixin {
 
     @Unique
     private void chunkanimator$compactAnimating(ChunkRenderList list, RenderRegion region) {
-        this.chunkanimator$hiddenCount = 0;
         SodiumChunkRenderListAccessor access = (SodiumChunkRenderListAccessor) list;
         int count = access.chunkanimator$getSectionsWithGeometryCount();
         byte[] sections = access.chunkanimator$getSectionsWithGeometry();
@@ -311,12 +406,10 @@ public abstract class SodiumDefaultChunkRendererMixin {
         int write = 0;
         for (int i = 0; i < count; i++) {
             int idx = sections[i] & 0xFF;
-            if (IndigoSectionAnimation.isAnimating(
+            if (!IndigoSectionAnimation.isAnimating(
                     originX + LocalSectionIndex.unpackX(idx),
                     originY + LocalSectionIndex.unpackY(idx),
                     originZ + LocalSectionIndex.unpackZ(idx))) {
-                this.chunkanimator$hidden[this.chunkanimator$hiddenCount++] = idx;
-            } else {
                 sections[write++] = (byte) idx;
             }
         }
@@ -339,7 +432,7 @@ public abstract class SodiumDefaultChunkRendererMixin {
     @Unique
     private MultiDrawBatch chunkanimator$getAnimatingBatch() {
         if (this.chunkanimator$animatingBatch == null) {
-            this.chunkanimator$animatingBatch = new MultiDrawBatch((ModelQuadFacing.COUNT * RenderRegion.REGION_SIZE) + 1);
+            this.chunkanimator$animatingBatch = MultiDrawBatch.newBatch((ModelQuadFacing.COUNT * RenderRegion.REGION_SIZE) + 1);
         }
         return this.chunkanimator$animatingBatch;
     }

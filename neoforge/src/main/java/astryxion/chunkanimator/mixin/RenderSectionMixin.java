@@ -3,6 +3,7 @@ package astryxion.chunkanimator.mixin;
 import astryxion.chunkanimator.ChunkAnimator;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -14,16 +15,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(SectionRenderDispatcher.RenderSection.class)
 public final class RenderSectionMixin {
 
-    @Inject(method = "setOrigin", at = @At(
+    // 26.2: setOrigin(III) replaced by setSectionNode(J); still inject at reset() invoke
+    @Inject(method = "setSectionNode", at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;reset()V"
     ))
-    public void setOrigin(int x, int y, int z, CallbackInfo ci) {
-        if (ChunkAnimator.instance == null || ChunkAnimator.instance.animationHandler == null) {
-            return;
-        }
+    public void setOrigin(long sectionNode, CallbackInfo ci) {
+        final int x = SectionPos.sectionToBlockCoord(SectionPos.x(sectionNode));
+        final int y = SectionPos.sectionToBlockCoord(SectionPos.y(sectionNode));
+        final int z = SectionPos.sectionToBlockCoord(SectionPos.z(sectionNode));
         ChunkAnimator.instance.animationHandler.setOrigin(new BlockPos(x, y, z));
     }
 
 }
-

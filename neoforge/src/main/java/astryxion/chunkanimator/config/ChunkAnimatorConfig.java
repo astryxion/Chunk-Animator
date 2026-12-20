@@ -60,4 +60,3 @@ public final class ChunkAnimatorConfig {
 	private ChunkAnimatorConfig() {}
 
 }
-

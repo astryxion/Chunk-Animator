@@ -6,4 +6,14 @@ package astryxion.chunkanimator.compat.sodium;
 public interface ChunkAnimatorRegionOffset {
 
     void chunkanimator$setRegionOffset(float x, float y, float z);
+
+    void chunkanimator$clearRegionOffset();
+
+    boolean chunkanimator$hasRegionOffset();
+
+    float chunkanimator$regionOffsetX();
+
+    float chunkanimator$regionOffsetY();
+
+    float chunkanimator$regionOffsetZ();
 }

@@ -27,15 +27,12 @@ neoForge {
     }
 }
 
-dependencies {
-    compileOnly files('libs/sodium-0.9.1+mc26.1.2.jar')
-}
-
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     var replaceProperties = [
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
             neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,
@@ -50,3 +47,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
 }
 sourceSets.main.resources.srcDir generateModMetadata
 neoForge.ideSyncTask generateModMetadata
+
+dependencies {
+    compileOnly files('libs/sodium-0.9.4+mc26.2.jar')
+}
