@@ -15,7 +15,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Chunk Animator for NeoForge 26.2.
+ * Chunk Animator for NeoForge 26.3.
  *
  * @author Astryxion
  */

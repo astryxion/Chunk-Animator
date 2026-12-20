@@ -2,6 +2,10 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         mavenCentral()
+        maven {
+            name = 'NeoForged'
+            url = uri('https://maven.neoforged.net/releases')
+        }
         exclusiveContent {
             forRepository {
                 maven {
@@ -20,7 +24,7 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
-rootProject.name = 'Chunk-Animator-26.2'
+rootProject.name = 'Chunk-Animator-26.3'
 include('common')
 include('fabric')
 include('neoforge')

@@ -34,7 +34,10 @@ public final class ChunkAnimatorMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         final boolean sodium = isSodiumLoaded();
 
-        if (mixinClassName.endsWith(".LevelRendererMixin") || mixinClassName.endsWith(".RenderSectionMixin")) {
+        if (mixinClassName.endsWith(".LevelRendererMixin")
+                || mixinClassName.endsWith(".RenderSectionMixin")
+                || mixinClassName.endsWith(".ChunkSectionInfoMixin")
+                || mixinClassName.endsWith(".DefaultVertexFormatMixin")) {
             return !sodium;
         }
 

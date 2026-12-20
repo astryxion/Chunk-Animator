@@ -49,5 +49,5 @@ sourceSets.main.resources.srcDir generateModMetadata
 neoForge.ideSyncTask generateModMetadata
 
 dependencies {
-    compileOnly files('libs/sodium-0.9.4+mc26.2.jar')
+    compileOnly files('libs/sodium-0.9.4+mc26.3.jar')
 }

@@ -5,7 +5,12 @@
   "plugin": "astryxion.chunkanimator.compat.ChunkAnimatorMixinPlugin",
   "refmap": "chunkanimator.refmap.json",
   "mixins": [
-    "LevelRendererMixin"
+    "LevelRendererMixin",
+    "ChunkSectionInfoMixin",
+    "DefaultVertexFormatMixin",
+    "JarContentsPackResourcesMixin",
+    "OverlayedPackResourcesMixin",
+    "FallbackResourceManagerMixin"
   ],
   "minVersion": "0.8.5"
 }
