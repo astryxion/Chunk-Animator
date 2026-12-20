@@ -11,18 +11,6 @@ pluginManagement {
             }
             filter {
                 includeGroupAndSubgroups('net.fabricmc')
-                includeGroup('fabric-loom')
-            }
-        }
-        exclusiveContent {
-            forRepository {
-                maven {
-                    name = 'Sponge'
-                    url = uri('https://repo.spongepowered.org/repository/maven-public')
-                }
-            }
-            filter {
-                includeGroupAndSubgroups('org.spongepowered')
             }
         }
     }
@@ -32,7 +20,7 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
-rootProject.name = 'Chunk-Animator-1.21.11'
+rootProject.name = 'Chunk-Animator-26.1'
 include('common')
 include('fabric')
 include('neoforge')

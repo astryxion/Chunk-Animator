@@ -1,15 +1,11 @@
 {
   "required": true,
   "package": "astryxion.chunkanimator.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "plugin": "astryxion.chunkanimator.compat.ChunkAnimatorMixinPlugin",
   "refmap": "chunkanimator.refmap.json",
   "mixins": [
     "LevelRendererMixin"
-  ],
-  "client": [
-    "client.ConfigurationSectionScreenMixin",
-    "client.OptionsSubScreenAccessor"
   ],
   "minVersion": "0.8.5"
 }

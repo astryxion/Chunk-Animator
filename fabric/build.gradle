@@ -1,6 +1,6 @@
 plugins {
     id 'multiloader-loader'
-    id 'net.fabricmc.fabric-loom-remap'
+    id 'net.fabricmc.fabric-loom'
 }
 
 version = fabric_mod_version
@@ -11,16 +11,12 @@ base {
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
-    modCompileOnly files('libs/sodium-fabric-0.8.15+mc1.21.11.jar')
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    compileOnly files('libs/sodium-fabric-0.9.4+mc26.1.2.jar')
 }
 
 loom {
-    mixin {
-        defaultRefmapName.set("${mod_id}.refmap.json")
-    }
     runs {
         client {
             client()
@@ -35,16 +31,18 @@ processResources {
     inputs.property 'version', project.version
     inputs.property 'mod_id', mod_id
     inputs.property 'mod_name', mod_name
-    inputs.property 'mod_author', mod_author
-    inputs.property 'mod_credits', mod_credits
+    inputs.property 'mod_author', fabric_mod_author
+    inputs.property 'mod_credits', fabric_mod_credits
+    inputs.property 'minecraft_version_range', fabric_minecraft_version_range
 
     filesMatching('fabric.mod.json') {
         expand(
                 'version': project.version,
                 'mod_id': mod_id,
                 'mod_name': mod_name,
-                'mod_author': mod_author,
-                'mod_credits': mod_credits
+                'mod_author': fabric_mod_author,
+                'mod_credits': fabric_mod_credits,
+                'minecraft_version_range': fabric_minecraft_version_range
         )
     }
 }

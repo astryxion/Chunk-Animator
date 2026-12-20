@@ -3,7 +3,7 @@ package astryxion.chunkanimator;
 import astryxion.chunkanimator.config.ChunkAnimatorConfig;
 import astryxion.chunkanimator.handler.AnimationHandler;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 
 /**
  * Client-only Fabric entrypoint.
@@ -25,7 +25,7 @@ public final class ChunkAnimator implements ClientModInitializer {
 		ChunkAnimatorConfig.load();
 		this.animationHandler = new AnimationHandler();
 
-		ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> this.animationHandler.clear());
+		ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> this.animationHandler.clear());
 	}
 }
 

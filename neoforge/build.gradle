@@ -9,18 +9,8 @@ base {
     archivesName = neoforge_archive_base_name
 }
 
-// Original mixins.json does not load RenderSectionMixin, and the leftover source
-// still calls the 1.21.1 AnimationHandler signature, so it is kept but not compiled.
-sourceSets.main.java {
-    exclude 'astryxion/chunkanimator/mixin/RenderSectionMixin.java'
-}
-
 neoForge {
     version = neoforge_version
-    parchment {
-        mappingsVersion = parchment_version
-        minecraftVersion = parchment_minecraft
-    }
     runs {
         client {
             client()
@@ -37,19 +27,21 @@ neoForge {
     }
 }
 
+dependencies {
+    compileOnly files('libs/sodium-0.9.1+mc26.1.2.jar')
+}
+
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     var replaceProperties = [
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
             neo_version            : neo_version,
-            neo_version_range      : neo_version_range,
-            loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
-            mod_authors            : mod_authors,
-            mod_credits            : mod_credits,
             mod_license            : mod_license,
             mod_version            : neoforge_mod_version,
+            mod_authors            : mod_authors,
+            mod_credits            : mod_credits,
     ]
     inputs.properties replaceProperties
     expand replaceProperties
@@ -58,7 +50,3 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
 }
 sourceSets.main.resources.srcDir generateModMetadata
 neoForge.ideSyncTask generateModMetadata
-
-dependencies {
-    compileOnly files('libs/sodium-0.8.15+mc1.21.11.jar')
-}

@@ -1,7 +1,10 @@
 {
   "chunkanimator.configuration.title": "Chunk Animator",
   "chunkanimator.configuration.title.client": "Chunk Animator Config",
-  "chunkanimator.configuration.animations": "Chunk Animations",
+  "chunkanimator.configuration.section.chunkanimator-client.toml": "Client settings",
+  "chunkanimator.configuration.section.chunkanimator-client.toml.title": "Chunk Animator Config",
+  "chunkanimator.configuration.animationsEnabled": "Chunk Animations",
+  "chunkanimator.configuration.animationsEnabled.tooltip": "If disabled, chunks will appear instantly without animation.",
   "chunkanimator.configuration.mode": "Animation Mode",
   "chunkanimator.configuration.mode.tooltip": "Defines how chunks appear when they load.",
   "chunkanimator.configuration.easingFunction": "Easing Function",

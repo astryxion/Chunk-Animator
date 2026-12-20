@@ -4,7 +4,6 @@ import astryxion.chunkanimator.ChunkAnimator;
 import astryxion.chunkanimator.handler.PreRenderContext;
 import astryxion.chunkanimator.handler.AnimationHandler;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.DynamicUniforms;
 import net.minecraft.core.BlockPos;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;

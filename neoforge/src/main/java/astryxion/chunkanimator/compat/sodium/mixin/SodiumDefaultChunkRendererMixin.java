@@ -1,8 +1,12 @@
 package astryxion.chunkanimator.compat.sodium.mixin;
 
 import astryxion.chunkanimator.compat.indigo.IndigoSectionAnimation;
+import astryxion.chunkanimator.compat.sodium.ChunkAnimatorRegionOffset;
 import astryxion.chunkanimator.compat.sodium.ChunkAnimatorShaderAccess;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.textures.GpuSampler;
 import net.caffeinemc.mods.sodium.client.SodiumClientMod;
+import net.caffeinemc.mods.sodium.client.gl.buffer.GlTexelBuffer;
 import net.caffeinemc.mods.sodium.client.gl.device.CommandList;
 import net.caffeinemc.mods.sodium.client.gl.device.DrawCommandList;
 import net.caffeinemc.mods.sodium.client.gl.device.MultiDrawBatch;
@@ -22,7 +26,7 @@ import net.caffeinemc.mods.sodium.client.render.chunk.shader.ChunkShaderInterfac
 import net.caffeinemc.mods.sodium.client.render.chunk.terrain.TerrainRenderPass;
 import net.caffeinemc.mods.sodium.client.render.viewport.CameraTransform;
 import net.caffeinemc.mods.sodium.client.util.FogParameters;
-import com.mojang.blaze3d.textures.GpuSampler;
+import net.caffeinemc.mods.sodium.client.util.UInt32;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -109,6 +113,8 @@ public abstract class SodiumDefaultChunkRendererMixin {
     )
     private MultiDrawBatch chunkanimator$invalidateCacheIfAnimating(RenderRegion region, TerrainRenderPass pass) {
         MultiDrawBatch batch = region.getCachedBatch(pass);
+        // fillCommandBuffer appends from batch.size and never resets it. Setting
+        // isFilled=false without clear() overflows Sodium's native command buffers.
         boolean animating = this.chunkanimator$currentRenderList != null
                 && chunkanimator$hasAnimating(this.chunkanimator$currentRenderList, region);
         this.chunkanimator$compactThisList = animating;
@@ -173,6 +179,8 @@ public abstract class SodiumDefaultChunkRendererMixin {
             FogParameters parameters,
             boolean indexedRenderingEnabled,
             GpuSampler terrainSampler,
+            GpuBufferSlice uniformBuffer,
+            GlTexelBuffer sectionTimeInfoTexture,
             CallbackInfo ci
     ) {
         int hiddenCount = this.chunkanimator$hiddenCount;
@@ -245,10 +253,12 @@ public abstract class SodiumDefaultChunkRendererMixin {
             }
 
             if (!useIndexedTessellation) {
-                this.sharedIndexBuffer.ensureCapacity(commandList, animatingBatch.getIndexBufferSize());
+                this.sharedIndexBuffer.ensureCapacity(commandList, UInt32.downcast(animatingBatch.maxElementCount));
             }
 
-            shader.setRegionOffset(baseX + delta[0], baseY + delta[1], baseZ + delta[2]);
+            if (shader instanceof ChunkAnimatorRegionOffset regionOffset) {
+                regionOffset.chunkanimator$setRegionOffset(baseX + delta[0], baseY + delta[1], baseZ + delta[2]);
+            }
 
             try (DrawCommandList drawCmd = commandList.beginTessellating(tessellation)) {
                 drawCmd.multiDrawElementsBaseVertex(animatingBatch, GlIndexType.UNSIGNED_INT);
@@ -258,9 +268,10 @@ public abstract class SodiumDefaultChunkRendererMixin {
         }
 
         if (drewAny) {
-            shader.setRegionOffset(baseX, baseY, baseZ);
+            shader.setRegionData(camera, region);
         }
 
+        // Drop the static-only cache so the next frame refills with completed sections.
         region.getCachedBatch(renderPass).clear();
         this.chunkanimator$hiddenCount = 0;
     }
