@@ -1,0 +1,50 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.fabricmc.fabric-loom-remap'
+}
+
+version = fabric_mod_version
+
+base {
+    archivesName = fabric_archive_base_name
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    modCompileOnly files('libs/sodium-fabric-0.8.15+mc1.21.1.jar')
+}
+
+loom {
+    mixin {
+        defaultRefmapName.set("${mod_id}.refmap.json")
+    }
+    runs {
+        client {
+            client()
+            setConfigName('Fabric Client')
+            ideConfigGenerated(true)
+            runDir('runs/client')
+        }
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'mod_id', mod_id
+    inputs.property 'mod_name', mod_name
+    inputs.property 'mod_author', mod_author
+    inputs.property 'mod_credits', mod_credits
+
+    filesMatching('fabric.mod.json') {
+        expand(
+                'version': project.version,
+                'mod_id': mod_id,
+                'mod_name': mod_name,
+                'mod_author': mod_author,
+                'mod_credits': mod_credits
+        )
+    }
+}
