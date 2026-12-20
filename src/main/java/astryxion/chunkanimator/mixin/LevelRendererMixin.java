@@ -1,22 +1,14 @@
 package astryxion.chunkanimator.mixin;
 
 import com.mojang.blaze3d.shaders.Uniform;
-import com.mojang.blaze3d.vertex.VertexBuffer;
-import it.unimi.dsi.fastutil.objects.ObjectListIterator;
 import astryxion.chunkanimator.ChunkAnimator;
 import astryxion.chunkanimator.handler.PreRenderContext;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import net.minecraft.core.BlockPos;
-import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 /**
  * @author Harley O'Connor
@@ -24,36 +16,34 @@ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 @Mixin(LevelRenderer.class)
 public final class LevelRendererMixin {
 
-    @Redirect(method = "renderSectionLayer", at = @At(
-            value = "INVOKE",
-            target = "Lcom/mojang/blaze3d/shaders/Uniform;set(FFF)V"
-    ))
-    private void preventDefaultOffset(Uniform chunkOffset, float x, float y, float z) {
-        // Since this doesn't allow local capture and we need access to the renderSection we simply do nothing here
-        // and replace this with our own logic in #preRenderSection.
-    }
+	private static final ThreadLocal<ChunkRenderDispatcher.RenderChunk> CURRENT_RENDER_CHUNK = new ThreadLocal<>();
 
-    @Inject(method = "renderSectionLayer", at = @At(
-            value = "INVOKE",
-            shift = At.Shift.BEFORE,
-            target = "Lcom/mojang/blaze3d/shaders/Uniform;upload()V"
-    ), locals = LocalCapture.CAPTURE_FAILHARD)
-    private void preRenderSection(RenderType renderType, double camX, double camY, double camZ,
-                                  Matrix4f frustrumMatrix, Matrix4f projectionMatrix, CallbackInfo ci, boolean notTranslucent,
-                                  ObjectListIterator<SectionRenderDispatcher.RenderSection> renderSectionIterator,
-                                  ShaderInstance shaderInstance, Uniform chunkOffset,
-                                  SectionRenderDispatcher.RenderSection renderSection,
-                                  VertexBuffer sectionVertexBuffer, BlockPos sectionOrigin) {
-        ChunkAnimator.instance.animationHandler.preRender(
-                new PreRenderContext(
-                        renderSection,
-                        chunkOffset,
-                        (float) (sectionOrigin.getX() - camX),
-                        (float) (sectionOrigin.getY() - camY),
-                        (float) (sectionOrigin.getZ() - camZ)
-                )
-        );
-    }
+	@Redirect(method = "renderChunkLayer", at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/chunk/ChunkRenderDispatcher$RenderChunk;getOrigin()Lnet/minecraft/core/BlockPos;"
+	))
+	private BlockPos captureRenderChunkOrigin(ChunkRenderDispatcher.RenderChunk renderChunk) {
+		CURRENT_RENDER_CHUNK.set(renderChunk);
+		return renderChunk.getOrigin();
+	}
 
+	@Redirect(method = "renderChunkLayer", at = @At(
+			value = "INVOKE",
+			target = "Lcom/mojang/blaze3d/shaders/Uniform;set(FFF)V"
+	))
+	private void applyAnimatedOffset(Uniform chunkOffset, float x, float y, float z) {
+		final ChunkRenderDispatcher.RenderChunk renderChunk = CURRENT_RENDER_CHUNK.get();
+		if (renderChunk != null && ChunkAnimator.instance != null && ChunkAnimator.instance.animationHandler != null) {
+			try {
+				ChunkAnimator.instance.animationHandler.preRender(new PreRenderContext(renderChunk, chunkOffset::set, x, y, z));
+			} finally {
+				// Ensure we never accidentally apply the last chunk to later Uniform#set calls (e.g. final reset).
+				CURRENT_RENDER_CHUNK.remove();
+			}
+			return;
+		}
+
+		chunkOffset.set(x, y, z);
+	}
 }
 

@@ -1,53 +1,102 @@
 package astryxion.chunkanimator.config;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
- * @author lumien231
+ * Fabric config replacement for NeoForge's {@code ModConfigSpec}.
+ *
+ * The rest of the mod code expects NeoForge-style {@code *.get()} accessors, so we keep
+ * the same public field names and access pattern to preserve behavior 1:1.
  */
 public final class ChunkAnimatorConfig {
 
-	/** The animation mode - controls how the chunks should be animated. */
-	public static final ModConfigSpec.EnumValue<AnimationMode> MODE;
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final String FILE_NAME = "chunkanimator.json";
 
-	/** The easing function - controls which easing function should be used. */
-	public static final ModConfigSpec.EnumValue<EasingFunction> EASING_FUNCTION;
-
-	/** The animation duration - controls how long the animation should last (in milliseconds). */
-	public static final ModConfigSpec.IntValue ANIMATION_DURATION;
-	
-	/** Disable around player - disables animation of chunks near the player. */
-	public static final ModConfigSpec.BooleanValue DISABLE_AROUND_PLAYER;
-
-	public static final ModConfigSpec SPEC;
-
-	static {
-		final ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
-
-		MODE = builder.comment("""
-				Defines how the chunks should be animated.
-				 BELOW: Chunks always appear from below.
-				 ABOVE: Chunks always appear from above.
-				 HYBRID: Chunks appear from below if they are lower than the horizon and from above if they are higher than the horizon.
-				 HORIZONTAL_SLIDE: Chunks "slide in" from their respective cardinal direction (relative to the player).
-				 HORIZONTAL_SLIDE_ALTERNATE: Same as HORIZONTAL_SLIDE, but the cardinal direction of a chunk is determined slightly different (just try both :D).
-				 """).defineEnum("mode", AnimationMode.BELOW);
-
-		EASING_FUNCTION = builder.comment("""
-				Defines the function that should be used to control the movement of chunks.
-				If you want a visual comparison there is a link on the CurseForge page.
-				""").defineEnum("easingFunction", EasingFunction.SINE);
-
-		ANIMATION_DURATION = builder.comment("Defines how long the animation should last (in milliseconds).")
-				.defineInRange("animationDuration", 1000, 0, Integer.MAX_VALUE);
-
-		DISABLE_AROUND_PLAYER = builder.comment("If enabled, chunks that are next to the player will not animate.")
-				.define("disableAroundPlayer", false);
-
-		SPEC = builder.build();
-	}
+	public static final ConfigValue<AnimationMode> MODE = new ConfigValue<>(AnimationMode.BELOW);
+	public static final ConfigValue<EasingFunction> EASING_FUNCTION = new ConfigValue<>(EasingFunction.SINE);
+	public static final ConfigValue<Integer> ANIMATION_DURATION = new ConfigValue<>(1000);
+	public static final ConfigValue<Boolean> DISABLE_AROUND_PLAYER = new ConfigValue<>(false);
 
 	private ChunkAnimatorConfig() {}
 
+	public static void load() {
+		final Path path = FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME);
+
+		final Model model;
+		if (Files.exists(path)) {
+			model = read(path);
+		} else {
+			model = new Model();
+			write(path, model);
+		}
+
+		MODE.set(model.mode);
+		EASING_FUNCTION.set(model.easingFunction);
+		ANIMATION_DURATION.set(model.animationDuration);
+		DISABLE_AROUND_PLAYER.set(model.disableAroundPlayer);
+	}
+
+	private static Model read(Path path) {
+		try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+			final Model model = GSON.fromJson(reader, Model.class);
+			return model == null ? new Model() : model.sanitize();
+		} catch (Exception e) {
+			// If config is malformed, fall back to defaults (and overwrite on next save).
+			return new Model();
+		}
+	}
+
+	@SuppressWarnings("SameParameterValue")
+	private static void write(Path path, Model model) {
+		try {
+			Files.createDirectories(path.getParent());
+		} catch (IOException ignored) {
+		}
+
+		try (BufferedWriter writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
+			GSON.toJson(model.sanitize(), writer);
+		} catch (IOException ignored) {
+		}
+	}
+
+	public static final class ConfigValue<T> {
+		private volatile T value;
+
+		private ConfigValue(T defaultValue) {
+			this.value = defaultValue;
+		}
+
+		public T get() {
+			return value;
+		}
+
+		private void set(T value) {
+			this.value = value;
+		}
+	}
+
+	private static final class Model {
+		AnimationMode mode = AnimationMode.BELOW;
+		EasingFunction easingFunction = EasingFunction.SINE;
+		int animationDuration = 1000;
+		boolean disableAroundPlayer = false;
+
+		Model sanitize() {
+			if (mode == null) mode = AnimationMode.BELOW;
+			if (easingFunction == null) easingFunction = EasingFunction.SINE;
+			if (animationDuration < 0) animationDuration = 0;
+			return this;
+		}
+	}
 }
 

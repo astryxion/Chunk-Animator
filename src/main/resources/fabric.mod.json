@@ -7,7 +7,7 @@
   "authors": [
     "${mod_author}"
   ],
-  "license": "All-Rights-Reserved",
+  "license": "MIT",
   "environment": "client",
   "custom": {
     "modmenu": {
@@ -20,8 +20,12 @@
     ]
   },
   "mixins": [
-    "chunkanimator.mixins.json"
+    "chunkanimator.mixins.json",
+    "chunkanimator.compat.sodium.mixins.json"
   ],
+  "suggests": {
+    "sodium": "*"
+  },
   "depends": {
     "fabricloader": ">=0.19.1",
     "minecraft": "1.20.1",

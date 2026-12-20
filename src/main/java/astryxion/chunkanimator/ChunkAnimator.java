@@ -2,44 +2,38 @@ package astryxion.chunkanimator;
 
 import astryxion.chunkanimator.config.ChunkAnimatorConfig;
 import astryxion.chunkanimator.handler.AnimationHandler;
-import astryxion.chunkanimator.handler.LevelEventHandler;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.multiplayer.ClientLevel;
 
 /**
+ * Client-only Fabric entrypoint.
+ *
  * @author lumien231
  */
-@Mod(ChunkAnimator.MOD_ID)
-public final class ChunkAnimator {
+public final class ChunkAnimator implements ClientModInitializer {
 
 	public static final String MOD_ID = "chunkanimator";
 
 	public static ChunkAnimator instance;
 
 	public AnimationHandler animationHandler;
+	private ClientLevel lastLevel;
 
-	public ChunkAnimator(IEventBus modBus, ModContainer modContainer) {
+	@Override
+	public void onInitializeClient() {
 		instance = this;
 
-		modContainer.registerConfig(ModConfig.Type.CLIENT, ChunkAnimatorConfig.SPEC);
-
-        modBus.addListener(this::setupClient);
-	}
-
-	/**
-	 * Performs setup tasks that should only be run on the client. {@link net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection#setOrigin(int, int, int)}
-	 *
-	 * @param event The {@link FMLClientSetupEvent} instance.
-	 */
-	private void setupClient(final FMLClientSetupEvent event) {
+		ChunkAnimatorConfig.load();
 		this.animationHandler = new AnimationHandler();
 
-		NeoForge.EVENT_BUS.register(new LevelEventHandler());
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			final ClientLevel level = client.level;
+			if (level != this.lastLevel) {
+				this.lastLevel = level;
+				this.animationHandler.clear();
+			}
+		});
 	}
-
 }
 
